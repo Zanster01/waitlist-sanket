@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WaitlistSanket — confirmation ka imaandaar andaaza</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.55}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input,select{width:100%;padding:10px;font-size:16px;box-sizing:border-box}
+button{padding:12px 20px;font-size:16px;cursor:pointer;margin-top:16px}
+#out{white-space:pre-wrap;background:#f6f6f6;border:1px solid #ddd;border-radius:8px;padding:14px;margin-top:16px}
+.bar{height:18px;background:#e3e3e3;border-radius:9px;overflow:hidden;margin:8px 0}
+.bar>div{height:100%;background:#2e7d32}
+.note{color:#555;font-size:14px}
+</style></head><body>
+<h1>🚂 WaitlistSanket</h1>
+<p>Waitlist number + journey tak ke din + quota/season/route →
+confirmation chance ka <b>andaaza, uncertainty range ke saath</b>.
+Sab browser mein hota hai, offline chalta hai, koi data bahar nahi jata.</p>
+
+<label>Waitlist number (WL)</label>
+<input id="wl" type="number" value="45" min="1" max="1000">
+<label>Journey tak kitne din bache?</label>
+<input id="days" type="number" value="12" min="0" max="180">
+<label>Quota</label>
+<select id="quota">
+<option value="GN">GN — General</option><option value="TQ">TQ — Tatkal</option>
+<option value="PQ">PQ — Pooled</option><option value="RL">RL — Remote location</option>
+<option value="LD">LD — Ladies</option><option value="SS">SS — Senior citizen</option>
+</select>
+<label>Season</label>
+<select id="season">
+<option value="normal">Normal</option>
+<option value="peak" selected>Peak (festival/summer)</option>
+<option value="lean">Lean / off-season</option>
+</select>
+<label>Route type</label>
+<select id="route">
+<option value="regional">Regional / intra-state</option>
+<option value="short">Short distance</option>
+<option value="long_haul">Long haul</option>
+<option value="metro_metro" selected>Metro-to-metro (high demand)</option>
+</select>
+<button onclick="run()">Chance batao</button>
+<div class="bar"><div id="fill" style="width:0%"></div></div>
+<div id="out">Result yahan aayega.</div>
+<p class="note">⚠️ Ye sirf ek andaaza hai, guarantee nahi. Model <b>synthetic (banaye hue)
+data</b> par train hua hai — asli IRCTC/Railways data par nahi, aur koi scraping nahi hui.
+Official status hamesha IRCTC / NTES par dekho.</p>
+<script>
+// Same coefficients as the Python model (fitted on synthetic data, seed=42).
+const COEF={intercept:2.8883,log_waitlist:-0.9644,days_saturation:1.2558,log_waitlist_x_days:0.2559,
+quota_TQ:-1.0387,quota_PQ:-0.2867,quota_RL:-0.3582,quota_LD:0.4072,quota_SS:0.5338,
+season_peak:-0.8674,season_lean:0.5930,route_metro_metro:-0.6516,route_long_haul:-0.2831,route_short:0.3989};
+const sigmoid=z=>1/(1+Math.exp(-z));
+function run(){
+  const wl=+document.getElementById("wl").value, days=+document.getElementById("days").value;
+  const quota=document.getElementById("quota").value, season=document.getElementById("season").value,
+        route=document.getElementById("route").value;
+  const out=document.getElementById("out");
+  if(!(wl>=1&&wl<=1000)||!(days>=0&&days<=180)){out.textContent="WL 1–1000 aur din 0–180 ke beech rakho.";return}
+  const logWl=Math.log(wl), daysSat=1-Math.exp(-days/22);
+  let logit=COEF.intercept+COEF.log_waitlist*logWl+COEF.days_saturation*daysSat
+    +COEF.log_waitlist_x_days*logWl*daysSat
+    +(COEF["quota_"+quota]||0)+(COEF["season_"+season]||0)+(COEF["route_"+route]||0);
+  let delta=0.45+(wl>150?0.20:0)+((days>60||days<1)?0.15:0)+(quota==="TQ"?0.15:0)+(season==="peak"?0.10:0);
+  delta=Math.min(delta,0.95);
+  const p=sigmoid(logit), lo=sigmoid(logit-delta), hi=sigmoid(logit+delta);
+  const verdict=p>=0.75?"Chance achha hai — phir bhi backup plan rakho"
+    :p>=0.45?"Coin-toss wala zone — kuch bhi ho sakta hai"
+    :p>=0.20?"Chance kam hai — dusra option taiyaar rakho"
+    :"Chance bahut kam hai — sirf is bharose mat raho";
+  document.getElementById("fill").style.width=Math.round(p*100)+"%";
+  out.textContent=
+    "WL "+wl+" | "+days+" din bache | quota "+quota+" | "+season+" season | "+route+" route\n"+
+    "Confirmation chance (andaaza): "+Math.round(p*100)+"%  (uncertainty range "+
+      Math.round(lo*100)+"%–"+Math.round(hi*100)+"%)\nVerdict: "+verdict+
+    "\n\n⚠️ Synthetic-data model hai, official nahi. Asli status IRCTC / NTES par dekho.";
+}
+run();
+</script></body></html>

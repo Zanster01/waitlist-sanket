@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waitlist-sanket"
+version = "0.1.0"
+description = "Train waitlist confirmation probability with honest uncertainty. Synthetic-data logistic model, not official, offline."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Tushar Parihar (Zanster01)" }]
+keywords = ['indian-railways', 'waitlist', 'logistic-regression', 'synthetic-data', 'india', 'offline']
+
+[project.scripts]
+waitlist-sanket = "waitlist_sanket.cli:main"
+
+[tool.setuptools]
+packages = ["waitlist_sanket"]
